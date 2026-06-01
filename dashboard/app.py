@@ -67,7 +67,7 @@ async def get_current_user(token: str = Depends(oauth2_scheme)):
     return username
 
 # ─── Database ─────────────────────────────────────────────────
-DB_HOST = os.getenv("DB_HOST", "localhost")
+DB_HOST = os.getenv("DB_HOST", "127.0.0.1")
 DB_PORT = os.getenv("DB_PORT", "5432")
 DB_NAME = os.getenv("DB_NAME", "finance_db")
 DB_USER = os.getenv("DB_USER", "postgres")

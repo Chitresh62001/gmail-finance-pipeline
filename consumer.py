@@ -4,7 +4,7 @@ import psycopg2
 
 consumer = KafkaConsumer(
     'transactions',
-    bootstrap_servers='localhost:9092',
+    bootstrap_servers='127.0.0.1:9092',
     group_id = 'finance-group',
     value_deserializer=lambda x: json.loads(x.decode('utf-8')),
     auto_offset_reset='earliest',
@@ -15,7 +15,7 @@ conn = psycopg2.connect(
     dbname="finance_db",
     user="postgres",
     password="postgres",
-    host="localhost",
+    host="127.0.0.1",
     port="5432"
 )
 

@@ -33,8 +33,8 @@ cd ..
 
 echo "========================================================"
 echo -e "${GREEN}Dashboard is now running!${NC}"
-echo "Frontend UI: http://localhost:5173"
-echo "Backend API: http://localhost:8000/docs"
+echo "Frontend UI: http://127.0.0.1:5173"
+echo "Backend API: http://127.0.0.1:8000/docs"
 echo ""
 echo "To stop the servers, press CTRL+C"
 echo "========================================================"
