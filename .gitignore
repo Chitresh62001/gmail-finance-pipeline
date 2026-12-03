@@ -34,3 +34,6 @@ frontend/dist/
 
 #credentials
 creds/*
+
+#emails
+processing/saved_emails/
