@@ -1,9 +1,24 @@
-# finance_rag.py
+# investment_rag.py
 
 import re
-import faiss
+import os
 import numpy as np
-from sentence_transformers import SentenceTransformer
+from langchain_core.documents import Document
+from langchain_huggingface import HuggingFaceEmbeddings
+from dotenv import load_dotenv
+from langchain_community.vectorstores import FAISS
+import torch
+
+load_dotenv('../creds/.env')
+
+CONFIDENCE_THRESHOLD = 0.70
+PERSIST_DIRECTORY = './finance_vec'
+MODEL = 'mixedbread-ai/mxbai-embed-large-v1'
+
+embedding = HuggingFaceEmbeddings(
+    model_name=MODEL,
+    encode_kwargs={"normalize_embeddings": True}
+)
 
 CONFIDENCE_THRESHOLD = 0.95
 
@@ -14,35 +29,26 @@ FINANCE_SUBJECT_KB = [
     {
         "intent": "UPI_DEBIT",
         "examples": [
-            "youhavedoneaupitxncheckdetails"
+            "greetings from hdfc bank rs is debited from your account ending 3777 towards on  upi transaction reference no "
         ]
     },
     {
         "intent": "CC_SPEND",
         "examples": [
-            "rsdebitedviacreditcard",
-            "apaymentwasmadeusingyourcreditcard"
-        ]
-    },
-    {
-        "intent": "CC_CREDIT",
-        "examples": [
-            "creditcardpaymentreceived",
-            "creditcardbillpaymentsuccessful",
-            "arefundwasprocessedtoyourcreditcardfromthemerchant"
+           "greetings from hdfc bank we would like to inform you that rs has been debited from your hdfc bank credit card ending towards",
+           "were sharing this alert to help you quickly check a recent upi transaction made using your rupay credit card transaction details rs has been debited from your rupay credit card ending 5755"
         ]
     },
     {
         "intent": "BANK_CREDIT",
         "examples": [
-            "viewaccountupdateforyourhdfcbankac"
+            "greetings from hdfc bank were writing to inform you that rs has been successfully credited to your hdfc bank account ending in 3777 transaction details a date sender  vpa  upi reference no"
         ]
     },
     {
-        "intent": "BANK_DEBIT",
+        "intent":"SALARY_CREDIT",
         "examples": [
-            "amountdebitedfromyourbankaccount",
-            "impsdebialert"
+            "dear customer greetings from hdfc bank your salary of rs inr has been added in your account ending xx3777 on from cdaccdac the available balance in your account is rs inr "
         ]
     }
 ]
@@ -51,61 +57,57 @@ FINANCE_SUBJECT_KB = [
 # -----------------------------
 def normalize_subject(text: str) -> str:
     text = text.lower()
-    text = re.sub(r'[^a-zA-Z]', '', text)   # mask → card
-    return text.strip()
+    text = re.sub(r'[^a-zA-Z0-9\s]', '', text)   # mask → card
+    text = re.sub(r'\s+', ' ', text).strip()
+    return text
 
 # -----------------------------
 # Model & Index
 # -----------------------------
-_model = SentenceTransformer("all-MiniLM-L6-v2", local_files_only=True)
+def create_vector_store():
+    documents = []
+    for category in FINANCE_SUBJECT_KB:
+        for example in category['examples']:
+            example = normalize_subject(example)
+            documents.append(Document(
+                page_content=example,
+                metadata={
+                    "intent":category['intent']
+                }
+            ))
 
-_docs, _meta = [], []
-for item in FINANCE_SUBJECT_KB:
-    for ex in item["examples"]:
-        _docs.append(ex)
-        _meta.append(item["intent"])
+    vector_db = FAISS.from_documents(
+        documents=documents,
+        embedding=embedding)
+    
+    os.makedirs(PERSIST_DIRECTORY, exist_ok=True)
 
-_embeddings = _model.encode(_docs, convert_to_numpy=True)
-faiss.normalize_L2(_embeddings)
+    vector_db.save_local(PERSIST_DIRECTORY)
 
-_index = faiss.IndexFlatIP(_embeddings.shape[1])
-_index.add(_embeddings)
+def load_fin_vec(subject):
+    vector_db = FAISS.load_local(
+            PERSIST_DIRECTORY,
+            embedding,
+            allow_dangerous_deserialization=True
+        )
+    
+    results = vector_db.similarity_search_with_relevance_scores(subject,k=1)
+    confidence = float(results[0][1])
+    intent = results[0][0].metadata['intent']
+    return confidence,intent
 
-# -----------------------------
-# Public API
-# -----------------------------
-def finance_rag_decision(subject: str) -> str:
-    subject = normalize_subject(subject)
+def predict_transaction(subject):
+    if os.path.exists(PERSIST_DIRECTORY):
+        confidence,intent = load_fin_vec(subject)
+    else:
+        create_vector_store()
+        confidence,intent = load_fin_vec(subject)
+    if confidence > 0.8:
+        return confidence,intent
+    else:
+        return 0,'UNKNOWN'
 
-    query_emb = _model.encode([subject], convert_to_numpy=True)
-    faiss.normalize_L2(query_emb)
-
-    scores, idxs = _index.search(query_emb, 1)
-
-    score = float(scores[0][0])
-    idx = int(idxs[0][0])
-
-    if score < CONFIDENCE_THRESHOLD:
-        return "UNKNOWN"
-
-    return _meta[idx]
-
-
-def rebuild_index():
-    global _index, _docs, _meta
-
-    _docs, _meta = [], []
-    for item in FINANCE_SUBJECT_KB:
-        for ex in item["examples"]:
-            _docs.append(ex)
-            _meta.append(item["intent"])
-
-    embeddings = _model.encode(_docs, convert_to_numpy=True)
-    faiss.normalize_L2(embeddings)
-
-    _index = faiss.IndexFlatIP(embeddings.shape[1])
-    _index.add(embeddings)
-
-    print(f"✅ Finance index rebuilt with {len(_docs)} vectors")
-
-#rebuild_index()
+if __name__ == '__main__':
+    confidence,intent = predict_transaction("""
+""")
+    print(confidence,intent)

@@ -1,11 +1,25 @@
 # finance_rag.py
 
 import re
-import faiss
+import os
 import numpy as np
-from sentence_transformers import SentenceTransformer
+from langchain_core.documents import Document
+from langchain_huggingface import HuggingFaceEmbeddings
+from dotenv import load_dotenv
+from langchain_community.vectorstores import FAISS
+import torch
+#from sentence_transformers import SentenceTransformer
+
+load_dotenv('../creds/.env')
 
 CONFIDENCE_THRESHOLD = 0.70
+PERSIST_DIRECTORY = './categories_vec'
+MODEL = 'mixedbread-ai/mxbai-embed-large-v1'
+
+embedding = HuggingFaceEmbeddings(
+    model_name=MODEL,
+    encode_kwargs={"normalize_embeddings": True}
+)
 
 # -----------------------------
 # Finance Subject Knowledge Base
@@ -71,86 +85,49 @@ FINANCE_SUBJECT_KB = [
         ]
     }
 ]
-# -----------------------------
-# Normalization
-# -----------------------------
-def normalize_subject(text: str) -> str:
-    if not text:
-        return ""
-    text = text.lower()
-    # Keep alphanumeric and spaces, but remove everything else
-    text = re.sub(r'[^a-z0-9\s]', '', text)
-    return ' '.join(text.split())
 
-# -----------------------------
-# Model & Index
-# -----------------------------
-_model = SentenceTransformer("all-MiniLM-L6-v2", local_files_only=True)
+def create_vector_store():
+    documents = []
+    for category in FINANCE_SUBJECT_KB:
+        for example in category['examples']:
+            documents.append(Document(
+                page_content=example,
+                metadata={
+                    "intent":category['intent']
+                }
+            ))
 
-_docs, _meta = [], []
-for item in FINANCE_SUBJECT_KB:
-    for ex in item["examples"]:
-        _docs.append(ex)
-        _meta.append(item["intent"])
-
-_embeddings = _model.encode(_docs, convert_to_numpy=True)
-faiss.normalize_L2(_embeddings)
-
-_index = faiss.IndexFlatIP(_embeddings.shape[1])
-_index.add(_embeddings)
-
-def categories_rag_decision(subject: str) -> str:
-    subject = normalize_subject(subject)
-
-    query_emb = _model.encode([subject], convert_to_numpy=True)
-    faiss.normalize_L2(query_emb)
-
-    scores, idxs = _index.search(query_emb, 1)
-
-    score = float(scores[0][0])
-    idx = int(idxs[0][0])
-
-    if score >= CONFIDENCE_THRESHOLD:
-        return _meta[idx]
-    elif score < CONFIDENCE_THRESHOLD:
-        tokens = [subject] + subject.split()
-        tokens = list(set([t for t in tokens if len(t) > 2]))
-        if not tokens:
-            return "OTHER"
-        token_embs = _model.encode(tokens, convert_to_numpy=True)
-        faiss.normalize_L2(token_embs)
-
-        scores, idxs = _index.search(token_embs, 1)
-
-        best_match_idx = np.argmax(scores)
-        max_score = float(scores[best_match_idx][0])
-        best_kb_idx = int(idxs[best_match_idx][0])
-        #print(f"Debug: best_token='{tokens[best_match_idx]}', max_score={max_score:.4f}, threshold={CONFIDENCE_THRESHOLD}")        
-        if max_score < CONFIDENCE_THRESHOLD:
-            return "OTHER"
+    vector_db = FAISS.from_documents(
+        documents=documents,
+        embedding=embedding)
     
-    return _meta[best_kb_idx]
+    os.makedirs(PERSIST_DIRECTORY, exist_ok=True)
+
+    vector_db.save_local(PERSIST_DIRECTORY)
 
 
-def rebuild_index():
-    global _index, _docs, _meta
+def load_cat_vec(subject):
+    vector_db = FAISS.load_local(
+            PERSIST_DIRECTORY,
+            embedding,
+            allow_dangerous_deserialization=True
+        )
+    
+    results = vector_db.similarity_search_with_relevance_scores(subject,k=1)
+    confidence = float(results[0][1])
+    intent = results[0][0].metadata['intent']
+    return confidence,intent
 
-    _docs, _meta = [], []
-    for item in FINANCE_SUBJECT_KB:
-        for ex in item["examples"]:
-            _docs.append(ex)
-            _meta.append(item["intent"])
+def predict_category(subject):
+    if os.path.exists(PERSIST_DIRECTORY):
+        confidence,intent = load_cat_vec(subject)
+    else:
+        create_vector_store()
+        confidence,intent = load_cat_vec(subject)
+    return confidence,intent
 
-    embeddings = _model.encode(_docs, convert_to_numpy=True)
-    faiss.normalize_L2(embeddings)
-
-    _index = faiss.IndexFlatIP(embeddings.shape[1])
-    _index.add(embeddings)
-
-    print(f"✅ Finance index rebuilt with {len(_docs)} vectors")
-
-#rebuild_index()
-
-if __name__ == "__main__":
-    #rebuild_index()
-    print(f"Result: {categories_rag_decision('Mr. SURAJ SANJAY KATE')}")
+if __name__ == '__main__':
+    if os.path.exists(PERSIST_DIRECTORY):
+        load_cat_vec('you have done a transaction towards Amazon billpay')
+    else:
+        create_vector_store()

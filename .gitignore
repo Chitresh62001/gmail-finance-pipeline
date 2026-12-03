@@ -37,3 +37,8 @@ creds/*
 
 #emails
 processing/saved_emails/
+
+#vector_store
+categories_vec/
+investment_vec/
+finance_vec/
