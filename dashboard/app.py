@@ -18,7 +18,7 @@ ACCESS_TOKEN_EXPIRE_MINUTES = 1440  # 24 hours
 
 # Hardcoded admin user — change the password by regenerating the hash!
 ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "chitresh")
-ADMIN_PASSWORD_HASH = "vHrtPs8yXirBNDCIiTPjM-xDDZxNASuR3LOMyPPZQ1w"
+ADMIN_PASSWORD_HASH = "$2b$12$Szs7QQk3mcdwl2IPtBGyzu9DrU/suQrEYQOhXkWPfQUsU16yVYr3"
 
 # ─── App Setup ────────────────────────────────────────────────
 app = FastAPI(title="Finance Dashboard API")
