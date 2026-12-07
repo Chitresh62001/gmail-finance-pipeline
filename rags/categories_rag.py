@@ -124,7 +124,10 @@ def predict_category(subject):
     else:
         create_vector_store()
         confidence,intent = load_cat_vec(subject)
-    return confidence,intent
+    if confidence > 0.75:
+        return intent
+    else:
+        return 'MISCELLANEOUS'
 
 if __name__ == '__main__':
     if os.path.exists(PERSIST_DIRECTORY):

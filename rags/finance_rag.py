@@ -29,7 +29,7 @@ FINANCE_SUBJECT_KB = [
     {
         "intent": "UPI_DEBIT",
         "examples": [
-            "greetings from hdfc bank rs is debited from your account ending 3777 towards on  upi transaction reference no "
+            "You have done a UPI txn. Check details! greetings from hdfc bank rs is debited from your account ending 3777 towards on  upi transaction reference no "
         ]
     },
     {
@@ -42,7 +42,7 @@ FINANCE_SUBJECT_KB = [
     {
         "intent": "BANK_CREDIT",
         "examples": [
-            "greetings from hdfc bank were writing to inform you that rs has been successfully credited to your hdfc bank account ending in 3777 transaction details a date sender  vpa  upi reference no"
+            "View: Account update for your HDFC Bank A/c greetings from hdfc bank were writing to inform you that rs has been successfully credited to your hdfc bank account ending in 3777 transaction details a date sender  vpa  upi reference no"
         ]
     },
     {
@@ -50,6 +50,13 @@ FINANCE_SUBJECT_KB = [
         "examples": [
             "dear customer greetings from hdfc bank your salary of rs inr has been added in your account ending xx3777 on from cdaccdac the available balance in your account is rs inr "
         ]
+    },
+        {
+        "intent": "INVESTMENT_DEBIT",
+        "examples": [
+            "rs has been debited from hdfc bank account number xxxxxxxxxx3777 towards indian clearing corp ltd3rccj8 with umrn hdfc7030505252031675 ",
+            "view account update for your hdfc bank ac hdfc bank dear customerref uh account noxxxxxxxx4917 transaction have placed the following order in your hdfc bank online mutual fund accountorder typesystematic investmentfund name order would be processed and nav applicable would be as per the cutoff time"
+    ]
     }
 ]
 # -----------------------------
@@ -102,12 +109,10 @@ def predict_transaction(subject):
     else:
         create_vector_store()
         confidence,intent = load_fin_vec(subject)
-    if confidence > 0.8:
+    if confidence > 0.75:
         return confidence,intent
     else:
         return 0,'UNKNOWN'
 
 if __name__ == '__main__':
-    confidence,intent = predict_transaction("""
-""")
-    print(confidence,intent)
+    predict_transaction(""" """)

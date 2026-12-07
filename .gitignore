@@ -37,8 +37,12 @@ creds/*
 
 #emails
 processing/saved_emails/
+processing/gmail_state.json
 
 #vector_store
 categories_vec/
 investment_vec/
 finance_vec/
+
+#kafka
+kafka_files/kafkadata

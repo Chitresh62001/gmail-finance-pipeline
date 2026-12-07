@@ -12,7 +12,7 @@ consumer = KafkaConsumer(
 )
 
 conn = psycopg2.connect(
-    dbname="finance_db",
+    dbname="postgres",
     user="postgres",
     password="postgres",
     host="127.0.0.1",
