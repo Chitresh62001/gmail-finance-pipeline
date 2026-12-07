@@ -12,13 +12,13 @@ from jose import JWTError, jwt
 from passlib.context import CryptContext
 
 # ─── Config ───────────────────────────────────────────────────
-SECRET_KEY = os.getenv("SECRET_KEY", "change-me-in-production-super-secret-key-2026")
+SECRET_KEY = os.getenv("SECRET_KEY", "my-dog-stepped-on-a-bee")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 1440  # 24 hours
 
 # Hardcoded admin user — change the password by regenerating the hash!
 ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "chitresh")
-ADMIN_PASSWORD_HASH = "$2b$12$OWtwHzwbFG1RRWcOTUZspe8i2U34DRuGWn1cdfW7wS9ll/uuMcPhG"
+ADMIN_PASSWORD_HASH = "vHrtPs8yXirBNDCIiTPjM-xDDZxNASuR3LOMyPPZQ1w"
 
 # ─── App Setup ────────────────────────────────────────────────
 app = FastAPI(title="Finance Dashboard API")

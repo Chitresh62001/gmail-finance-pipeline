@@ -32,7 +32,7 @@ FINANCE_SUBJECT_KB = [
             "foodcourt", "cafe", "restaurant", "snacks", "snack", "dining",
             "dining at restaurant", "food and beverages", "eating out",
             "zomato", "swiggy", "mcdonalds", "dominos", "kfc", "starbucks", "subway",
-            "pizzahut", "barbequenation", "haldiram"
+            "pizzahut", "barbequenation", "haldiram","ASHAPCATERERSRASTAPE"
         ]
     },
     {
@@ -130,7 +130,4 @@ def predict_category(subject):
         return 'MISCELLANEOUS'
 
 if __name__ == '__main__':
-    if os.path.exists(PERSIST_DIRECTORY):
-        load_cat_vec('you have done a transaction towards Amazon billpay')
-    else:
-        create_vector_store()
+    create_vector_store()

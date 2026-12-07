@@ -35,7 +35,7 @@ FINANCE_SUBJECT_KB = [
     {
         "intent": "CC_SPEND",
         "examples": [
-           "greetings from hdfc bank we would like to inform you that rs has been debited from your hdfc bank credit card ending towards",
+           "Greetings from HDFC Bank We re sharing this alert to help you quickly check a recent UPI transaction made using your RuPay Credit Card. we would like to inform you that rs has been debited from your hdfc bank credit card ending towards",
            "were sharing this alert to help you quickly check a recent upi transaction made using your rupay credit card transaction details rs has been debited from your rupay credit card ending 5755"
         ]
     },
@@ -115,4 +115,4 @@ def predict_transaction(subject):
         return 0,'UNKNOWN'
 
 if __name__ == '__main__':
-    predict_transaction(""" """)
+    create_vector_store()
