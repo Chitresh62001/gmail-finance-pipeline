@@ -18,7 +18,7 @@ ACCESS_TOKEN_EXPIRE_MINUTES = 1440  # 24 hours
 
 # Hardcoded admin user — change the password by regenerating the hash!
 ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "chitresh")
-ADMIN_PASSWORD_HASH = "$2b$12$Szs7QQk3mcdwl2IPtBGyzu9DrU/suQrEYQOhXkWPfQUsU16yVYr3"
+ADMIN_PASSWORD_HASH = "$2b$12$Szs7QQk3mcdwl2IPtBGyzu9DrU/suQrEYQOhXkWPfQUsU16yVYr3."
 
 # ─── App Setup ────────────────────────────────────────────────
 app = FastAPI(title="Finance Dashboard API")
@@ -69,7 +69,7 @@ async def get_current_user(token: str = Depends(oauth2_scheme)):
 # ─── Database ─────────────────────────────────────────────────
 DB_HOST = os.getenv("DB_HOST", "127.0.0.1")
 DB_PORT = os.getenv("DB_PORT", "5432")
-DB_NAME = os.getenv("DB_NAME", "finance_db")
+DB_NAME = os.getenv("DB_NAME", "postgres")
 DB_USER = os.getenv("DB_USER", "postgres")
 DB_PASSWORD = os.getenv("DB_PASSWORD", "postgres")
 
