@@ -2,6 +2,14 @@ from kafka import KafkaConsumer
 import json
 import psycopg2
 
+from datetime import datetime
+
+txn_date = data.get("Date")
+
+current_time = datetime.now().strftime("%H:%M:%S")
+
+txn_datetime = f"{txn_date} {current_time}"
+
 consumer = KafkaConsumer(
     'transactions',
     bootstrap_servers='127.0.0.1:9092',
@@ -26,7 +34,7 @@ for msg in consumer:
     print(data)
     try:
         cursor.execute("""
-            INSERT INTO transactions (account,amount, counterparty, intent, category,txn_date)
+            INSERT INTO transactions (account, amount, counterparty, intent, category, txn_date)
             VALUES (%s, %s, %s, %s, %s, %s)
         """, (
             data.get('Account'),
@@ -34,7 +42,7 @@ for msg in consumer:
             data.get("Recipent"),
             data.get("Intent"),
             data.get("Category"),
-            data.get("Date")
+            txn_datetime
         ))
     except psycopg2.errors.UniqueViolation as e:
         conn.rollback()
