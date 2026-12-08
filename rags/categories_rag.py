@@ -32,7 +32,7 @@ FINANCE_SUBJECT_KB = [
             "foodcourt", "cafe", "restaurant", "snacks", "snack", "dining",
             "dining at restaurant", "food and beverages", "eating out",
             "zomato", "swiggy", "mcdonalds", "dominos", "kfc", "starbucks", "subway",
-            "pizzahut", "barbequenation", "haldiram","ASHAPCATERERSRASTAPE"
+            "pizzahut", "barbequenation", "haldiram",'ASHAPCATERERSRASTAPE'
         ]
     },
     {
@@ -121,13 +121,16 @@ def load_cat_vec(subject):
 def predict_category(subject):
     if os.path.exists(PERSIST_DIRECTORY):
         confidence,intent = load_cat_vec(subject)
+        print(confidence,intent)
     else:
         create_vector_store()
         confidence,intent = load_cat_vec(subject)
+        print(confidence,intent)
     if confidence > 0.75:
         return intent
     else:
         return 'MISCELLANEOUS'
 
 if __name__ == '__main__':
-    create_vector_store()
+    subject = "ASHAPCATERERSRASTAPE"
+    predict_category(subject.lower())

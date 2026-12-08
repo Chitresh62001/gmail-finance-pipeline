@@ -4,6 +4,7 @@ from transformers import AutoTokenizer, AutoModelForCausalLM, pipeline
 from langchain_huggingface import HuggingFacePipeline
 from langchain_core.prompts import PromptTemplate
 from langchain_core.output_parsers import JsonOutputParser
+import psycopg2
 
 
 MODEL_NAME = "Qwen/Qwen2.5-3B-Instruct"
@@ -27,6 +28,19 @@ hf_pipeline = pipeline(
 
 llm = HuggingFacePipeline(pipeline=hf_pipeline)
 
+conn = psycopg2.connect(
+    dbname="postgres",
+    user="postgres",
+    password="postgres",
+    host="127.0.0.1",
+    port="5432"
+)
+
+cursor = conn.cursor()
+
+cursor.execute('SELECT DISTINCT counterparty FROM transactions;')
+
+counterparty_list = cursor.fetchall()
 
 parser = JsonOutputParser()
 
@@ -63,6 +77,8 @@ Rules:
 6. Extract date in YYYY-MM-DD format where possible.
 7. Never invent missing information. Return null.
 8. Return JSON only without markdown or explanation.
+9. The Counterparty can be a name followed by VPA.
+10. Use {counterparty_list} strictly only for reference to fetch counterparty from email.
 
 Email:
 {email_text}
