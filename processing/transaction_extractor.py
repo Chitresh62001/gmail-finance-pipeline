@@ -28,6 +28,8 @@ hf_pipeline = pipeline(
 
 llm = HuggingFacePipeline(pipeline=hf_pipeline)
 
+
+# Fetch existing counterparties
 conn = psycopg2.connect(
     dbname="postgres",
     user="postgres",
@@ -36,11 +38,20 @@ conn = psycopg2.connect(
     port="5432"
 )
 
-cursor = conn.cursor()
+try:
+    with conn.cursor() as cursor:
+        cursor.execute("""
+            SELECT DISTINCT counterparty
+            FROM transactions
+            WHERE counterparty IS NOT NULL;
+        """)
 
-cursor.execute('SELECT DISTINCT counterparty FROM transactions;')
+        counterparty_list = [
+            row[0] for row in cursor.fetchall()
+        ]
+finally:
+    conn.close()
 
-counterparty_list = cursor.fetchall()
 
 parser = JsonOutputParser()
 
@@ -52,6 +63,9 @@ You are a financial transaction extraction assistant.
 Extract transaction details from the email.
 
 Existing classified intent: {intent}
+
+Existing counterparties in the database:
+{counterparty_list}
 
 Return ONLY a valid JSON object with these fields:
 
@@ -77,15 +91,22 @@ Rules:
 6. Extract date in YYYY-MM-DD format where possible.
 7. Never invent missing information. Return null.
 8. Return JSON only without markdown or explanation.
-9. The Counterparty can be a name followed by VPA.
-10. Use {counterparty_list} strictly only for reference to fetch counterparty from email.
+9. The counterparty can be a name followed by VPA.
+10. Match an existing counterparty only when the email
+    clearly identifies the same entity.
+11. If no reliable match exists, extract the counterparty
+    from the email itself. Do not force a database match.
 
 Email:
 {email_text}
 
 {format_instructions}
 """,
-    input_variables=["intent", "email_text","counterparty_list"],
+    input_variables=[
+        "counterparty_list",
+        "intent",
+        "email_text"
+    ],
     partial_variables={
         "format_instructions": parser.get_format_instructions()
     }
@@ -96,21 +117,24 @@ extraction_chain = prompt | llm | parser
 
 def extract_transaction_details(text: str, intent: str):
 
+    default_result = {
+        "amount": None,
+        "counterparty": None,
+        "mode": None,
+        "intent": intent,
+        "transaction_date": None,
+        "reference_number": None,
+        "currency": "INR"
+    }
+
     if not text:
-        return {
-            "amount": None,
-            "counterparty": None,
-            "mode": None,
-            "intent": intent,
-            "transaction_date": None,
-            "reference_number": None,
-            "currency": "INR"
-        }
+        return default_result
 
     try:
         result = extraction_chain.invoke({
             "intent": intent,
-            "email_text": text
+            "email_text": text,
+            "counterparty_list": counterparty_list
         })
 
         result["intent"] = result.get("intent") or intent
@@ -119,14 +143,4 @@ def extract_transaction_details(text: str, intent: str):
 
     except Exception as e:
         print("Transaction extraction error:", e)
-
-        return {
-            "amount": None,
-            "counterparty": None,
-            "mode": None,
-            "intent": intent,
-            "transaction_date": None,
-            "reference_number": None,
-            "currency": "INR"
-        }
-
+        return default_result
