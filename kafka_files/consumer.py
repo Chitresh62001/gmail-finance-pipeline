@@ -1,7 +1,7 @@
 from kafka import KafkaConsumer
 import json
 import psycopg2
-
+from processing.email_parser import mark_email_processed
 from datetime import datetime
 
 txn_date = data.get("Date")
@@ -50,6 +50,6 @@ for msg in consumer:
     except Exception as e:
         conn.rollback()
         print(e)
-
+    mark_email_processed(message_id=data.get('message_id'))
     conn.commit()
     print("Inserted:", data)

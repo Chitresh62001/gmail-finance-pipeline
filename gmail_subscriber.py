@@ -7,7 +7,7 @@ from pathlib import Path
 from google.cloud import pubsub_v1
 from google.oauth2.credentials import Credentials
 from google.auth.transport.requests import Request
-
+from googleapiclient.errors import HttpError
 from creds.config import (
     PROJECT_ID,
     PUBSUB_SUBSCRIPTION_ID,
@@ -126,3 +126,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+    

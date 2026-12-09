@@ -85,7 +85,7 @@ Email:
 
 {format_instructions}
 """,
-    input_variables=["intent", "email_text"],
+    input_variables=["intent", "email_text","counterparty_list"],
     partial_variables={
         "format_instructions": parser.get_format_instructions()
     }

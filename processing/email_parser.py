@@ -14,6 +14,7 @@ import time
 import base64
 import re
 import json
+import psycopg2
 from pathlib import Path
 from creds.config import PUBSUB_TOPIC,PUBSUB_SUBSCRIPTION_ID,PUBSUB_TOPIC_ID,EMAIL_ID
 
@@ -240,6 +241,62 @@ def parse_gmail_date(date_str):
 
     return date_str.strip() if date_str else None
 
+def compare_processed_emails(message_ids):
+    
+    conn = psycopg2.connect(
+    dbname="postgres",
+    user="postgres",
+    password="postgres",
+    host="127.0.0.1",
+    port="5432"
+    )
+
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        SELECT gmail_message_id
+        FROM processed_emails
+    """)
+
+    processed_ids = {
+        row[0] for row in cursor.fetchall()
+    }
+
+    pending_ids = [
+        msg_id for msg_id in message_ids
+        if msg_id not in processed_ids
+    ]
+
+    already_processed = [
+        msg_id for msg_id in message_ids
+        if msg_id in processed_ids
+    ]
+
+    cursor.close()
+    conn.close()
+    return pending_ids
+
+def mark_email_processed(message_id):
+
+    conn = psycopg2.connect(
+    dbname="postgres",
+    user="postgres",
+    password="postgres",
+    host="127.0.0.1",
+    port="5432"
+    )
+
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        INSERT INTO processed_emails (gmail_message_id)
+        VALUES (%s)
+        ON CONFLICT (gmail_message_id) DO NOTHING
+    """, (message_id,))
+
+    conn.commit()
+    cursor.close()
+
 def process_email(account_key, service, message_id):
 
     acc = ACCOUNTS[account_key]
@@ -312,7 +369,7 @@ def process_email(account_key, service, message_id):
     category = predict_category(counterparty)
     # 4. Kafka message
     data = {
-        "EmailID": message_id,
+        "message_id": message_id,
         "Account": accnt,
         "From": sender,
         "Subject": subject,
@@ -342,10 +399,10 @@ def process_new_emails(account_key, service):
     start_id = load_history_id(account_key)
 
     if not start_id:
-        raise ValueError(
-            f"History ID missing for {account_key}. "
-            "Run setup_watch.py first."
-        )
+        raise ValueError(f"History ID missing for {account_key}")
+
+    # Get HDFC_ALERTS label ID
+    label_id = get_label_id(service, ACCOUNTS[account_key]["label"])
 
     message_ids = set()
     page_token = None
@@ -355,47 +412,56 @@ def process_new_emails(account_key, service):
 
         response = service.users().history().list(
             userId="me",
-            startHistoryId=start_id,
+            startHistoryId=str(start_id),
             historyTypes=["messageAdded"],
+            labelId=label_id,
             pageToken=page_token
         ).execute()
 
         latest_history_id = response.get(
-            "historyId",
-            latest_history_id
+            "historyId", latest_history_id
         )
 
         for history in response.get("history", []):
-
             for item in history.get("messagesAdded", []):
-                message_ids.add(item["message"]["id"])
+                message_id = item["message"].get("id")
+
+                if message_id:
+                    message_ids.add(message_id)
 
         page_token = response.get("nextPageToken")
 
         if not page_token:
             break
 
+    print(f"{account_key}: {len(message_ids)} new messages found")
+
+    pending_ids = compare_processed_emails(message_ids)
+
+    for message_id in pending_ids:
+
+        try:
+            process_email(account_key, service, message_id)
+
+        except HttpError as e:
+
+            if e.resp.status == 404:
+                print(
+                    f"Message no longer available: {message_id}. "
+                    "Skipping this history event."
+                )
+                continue
+
+            # Other HTTP errors must stop processing.
+            raise
+
+    # Advance checkpoint only after all messages have been handled.
+    save_history_id(account_key, latest_history_id)
+
     print(
-        f"{account_key}: {len(message_ids)} new messages found"
+        f"{account_key}: history checkpoint updated "
+        f"to {latest_history_id}"
     )
-
-    # Process sequentially; stop on an error so checkpoint
-    # does not advance past a failed message.
-    for message_id in message_ids:
-
-        process_email(
-            account_key,
-            service,
-            message_id
-        )
-
-    if latest_history_id:
-        save_history_id(
-            account_key,
-            latest_history_id
-        )
-
-    print(f"{account_key}: history checkpoint updated")
 
 if __name__ == "__main__":
     for account in ACCOUNTS:
